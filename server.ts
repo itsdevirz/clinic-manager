@@ -303,7 +303,7 @@ app.post('/api/sms/send', async (req: Request, res: Response) => {
 
   for (const recipient of recipients) {
     const phone = normalizePhone(recipient?.phone);
-    if (!/^09\\d{9}$/.test(phone)) {
+    if (!/^09\d{9}$/.test(phone)) {
       failures.push({ patientId: recipient?.patientId, phone, message: 'شماره همراه معتبر نیست.' });
       continue;
     }
