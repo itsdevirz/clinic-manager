@@ -168,6 +168,7 @@ export interface FollowUpReminder {
   operatorName: string;
   previousVisitDate: string;
   scheduledDate: string;   // YYYY/MM/DD شمسی
+  scheduledTime?: string;  // HH:mm
   status: FollowUpStatus;
   reason: string;
   notes?: string;
