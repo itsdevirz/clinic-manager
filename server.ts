@@ -278,6 +278,52 @@ app.post('/api/sms/appointment', async (req: Request, res: Response) => {
   }
 });
 
+app.post('/api/sms/send', async (req: Request, res: Response) => {
+  const { recipients, message } = req.body || {};
+  if (!SMS_CONFIG.enabled) {
+    res.status(503).json({ success: false, sent: 0, failed: Array.isArray(recipients) ? recipients.length : 0, message: 'ارسال پیامک در تنظیمات سرور غیرفعال است.' });
+    return;
+  }
+  if (!SMS_CONFIG.username || !SMS_CONFIG.password || !SMS_CONFIG.from) {
+    res.status(503).json({ success: false, sent: 0, failed: Array.isArray(recipients) ? recipients.length : 0, message: 'اطلاعات پنل ملی‌پیامک در تنظیمات سرور کامل نیست.' });
+    return;
+  }
+  if (!Array.isArray(recipients) || recipients.length === 0 || recipients.length > 500 || typeof message !== 'string' || !message.trim()) {
+    res.status(400).json({ success: false, sent: 0, failed: 0, message: 'گیرندگان یا متن پیام معتبر نیست.' });
+    return;
+  }
+
+  const normalizePhone = (value: unknown) => String(value || '')
+    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[^0-9]/g, '');
+  const client = new Melipayamak(SMS_CONFIG.username, SMS_CONFIG.password);
+  const failures: { patientId?: string; phone: string; message: string }[] = [];
+  let sent = 0;
+
+  for (const recipient of recipients) {
+    const phone = normalizePhone(recipient?.phone);
+    if (!/^09\\d{9}$/.test(phone)) {
+      failures.push({ patientId: recipient?.patientId, phone, message: 'شماره همراه معتبر نیست.' });
+      continue;
+    }
+    try {
+      await client.send({ to: phone, from: SMS_CONFIG.from, text: message.trim() });
+      sent += 1;
+    } catch (error: any) {
+      failures.push({ patientId: recipient?.patientId, phone, message: error?.message || 'ارسال ناموفق بود.' });
+    }
+  }
+
+  res.json({
+    success: failures.length === 0,
+    sent,
+    failed: failures.length,
+    failures,
+    message: failures.length ? 'ارسال برخی پیامک‌ها ناموفق بود.' : 'تمام پیامک‌ها با موفقیت ارسال شدند.',
+  });
+});
+
 app.get('/api/ping', (req: Request, res: Response) => {
   res.json({ ok: true, server: 'ClinicMongoBackend', time: new Date().toISOString() });
 });
