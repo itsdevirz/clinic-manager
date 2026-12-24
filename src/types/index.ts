@@ -190,14 +190,21 @@ export interface MongoConfig {
   enabled: boolean;
 }
 
-export interface SmsTemplate {\n  id: string;\n  title: string;\n  message: string;\n}\n\nexport interface ClinicSettings {
+export interface SmsTemplate {
+  id: string;
+  title: string;
+  message: string;
+}
+
+export interface ClinicSettings {
   clinicName: string;
   doctorName: string;
   phone: string;
   address: string;
   receiptFooter: string;
   adminPin: string;
-  currencyUnit: 'rial' | 'toman';\n  smsTemplates?: SmsTemplate[];
+  currencyUnit: 'rial' | 'toman';
+  smsTemplates?: SmsTemplate[];
   mongoConfig?: MongoConfig;
 }
 
