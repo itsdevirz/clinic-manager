@@ -491,7 +491,6 @@ export default function App() {
               patients={clinicData.patients}
               services={clinicData.services}
               operators={clinicData.operators}
-              consumablesList={clinicData.consumables}
               preselectedPatientId={preselectedPatientId}
               onAdmissionCreated={handleAdmissionCreated}
               onPatientCreated={handlePatientCreated}
