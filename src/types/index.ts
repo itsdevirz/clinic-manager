@@ -207,5 +207,6 @@ export type TabType =
   | 'patients'
   | 'followups'
   | 'invoices'
+  | 'sms'
   | 'management'
   | 'settings';
