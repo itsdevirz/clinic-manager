@@ -8,7 +8,8 @@ import {
   Shareholder,
   ClinicSettings,
   TabType,
-  FollowUpStatus
+  FollowUpStatus,
+  SmsTemplate
 } from './types';
 import {
   loadAllClinicData,
@@ -31,6 +32,7 @@ import { DashboardView } from './components/Dashboard/DashboardView';
 import { ReceptionView } from './components/Reception/ReceptionView';
 import { PatientsView } from './components/Patients/PatientsView';
 import { FollowUpsView } from './components/FollowUps/FollowUpsView';
+import { SmsPanel } from './components/SMS/SmsPanel';
 import { ManagementView } from './components/Management/ManagementView';
 import { InvoicesView } from './components/InvoicesView';
 import { SettingsView } from './components/Settings/SettingsView';
@@ -388,6 +390,7 @@ export default function App() {
                 { id: 'reception' as TabType, label: 'پذیرش' },
                 { id: 'patients' as TabType, label: 'پرونده بیماران' },
                 { id: 'followups' as TabType, label: 'یادآوری مراجعات' },
+                { id: 'sms' as TabType, label: 'پنل پیامکی' },
                 { id: 'invoices' as TabType, label: 'فاکتورها و بیعانه' },
                 { id: 'management' as TabType, label: 'مدیریت مطب' },
                 { id: 'settings' as TabType, label: 'تنظیمات' },
@@ -514,6 +517,22 @@ export default function App() {
               onUpdateFollowUpStatus={handleUpdateFollowUpStatus}
               onOpenReceptionForPatient={handleOpenReceptionForPatient}
               onOpenPatientDossier={handleOpenPatientDossier}
+            />
+          )}
+
+          {currentTab === 'sms' && (
+            <SmsPanel
+              patients={clinicData.patients}
+              admissions={clinicData.admissions}
+              services={clinicData.services}
+              templates={clinicData.settings.smsTemplates || []}
+              onUpdateTemplates={(smsTemplates: SmsTemplate[]) =>
+                setClinicData((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, smsTemplates },
+                }))
+              }
+              onToast={addToast}
             />
           )}
 
