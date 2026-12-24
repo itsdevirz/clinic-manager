@@ -184,3 +184,5 @@ export async function clearAllMongoData(): Promise<{ success: boolean; message: 
   }
   return { success: false, message: 'امکان ارتباط با MongoDB وجود ندارد' };
 }
+
+\nexport interface SmsSendResult {\n  success: boolean;\n  sent: number;\n  failed: number;\n  message?: string;\n}\n\nexport async function sendSms(\n  recipients: { patientId: string; patientName: string; phone: string }[],\n  message: string\n): Promise<SmsSendResult> {\n  const res = await safeApiFetch(getApiUrl('/api/sms/send'), {\n    method: 'POST',\n    headers: { 'Content-Type': 'application/json' },\n    body: JSON.stringify({ recipients, message }),\n  });\n  const result = await res.json();\n  if (!res.ok && !result?.sent && !result?.failed) {\n    return { success: false, sent: 0, failed: recipients.length, message: result?.message || 'ارسال پیامک ناموفق بود.' };\n  }\n  return result as SmsSendResult;\n}\n
