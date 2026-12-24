@@ -176,14 +176,14 @@ export const SmsPanel: React.FC<SmsPanelProps> = ({
         patientName: patientName(patient),
         phone: normalizeDigits(patient.phone).trim(),
       })), message.trim());
-      if (result.success) {
-        onToast(`پیامک با موفقیت برای ${result.sent} نفر ارسال شد.`);
-        if (result.failed > 0) onToast(`ارسال برای ${result.failed} نفر ناموفق بود.`, 'error');
-        setMessage('');
-        if (mode === 'single') setSelectedSinglePatient(null);
-      } else {
-        onToast(result.message || 'ارسال پیامک ناموفق بود.', 'error');
+      if (result.sent > 0) {
+        onToast(`پیامک برای ${result.sent} نفر ارسال شد.`, result.failed > 0 ? 'info' : 'success');
+        if (mode === 'single' && result.failed === 0) setSelectedSinglePatient(null);
       }
+      if (result.failed > 0 || !result.success) {
+        onToast(result.message || `ارسال برای ${result.failed} نفر ناموفق بود.`, 'error');
+      }
+      if (result.success) setMessage('');
     } catch (error: any) {
       onToast(error?.message || 'ارتباط با سرویس پیامک برقرار نشد.', 'error');
     } finally {
