@@ -7,7 +7,6 @@ interface ClinicAnalyticsProps {
   admissions: Admission[];
   patients: Patient[];
   services: ServiceDefinition[];
-  onOpenPatientDossier?: (patientId: string) => void;
 }
 
 interface ServiceVisitRow {
@@ -30,7 +29,6 @@ export const ClinicAnalytics: React.FC<ClinicAnalyticsProps> = ({
   admissions,
   patients,
   services,
-  onOpenPatientDossier,
 }) => {
   const [invoiceSearch, setInvoiceSearch] = useState('');
   const [serviceSearch, setServiceSearch] = useState('');
@@ -225,8 +223,8 @@ export const ClinicAnalytics: React.FC<ClinicAnalyticsProps> = ({
         {selectedServiceId ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-indigo-50 px-3 py-2.5 text-xs text-indigo-900">
-              <span>تعداد مراجعات ثبت‌شده برای این خدمت</span>
-              <strong className="font-mono text-base">{serviceRows.length.toLocaleString('fa-IR')} نفر / مراجعه</strong>
+              <span>تعداد مراجعین یکتا برای این خدمت</span>
+              <strong className="font-mono text-base">{new Set(serviceRows.map((row) => row.patientId)).size.toLocaleString('fa-IR')} نفر <span className="text-[10px] font-medium">({serviceRows.length.toLocaleString('fa-IR')} مراجعه)</span></strong>
             </div>
             <div className="overflow-x-auto rounded-xl border border-slate-100">
               <table className="w-full min-w-[900px] text-right text-xs">
