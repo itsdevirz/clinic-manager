@@ -34,6 +34,8 @@ export const Header: React.FC<HeaderProps> = ({
     reception: 'پذیرش',
     patients: 'بانک اطلاعات و پرونده بیماران',
     followups: 'پیگیری و یادآوری مراجعات بعدی',
+    invoices: 'فاکتورها و بیعانه',
+    sms: 'پنل پیامکی',
     management: 'مدیریت مطب و گزارش‌های مالی',
     settings: 'تنظیمات و پشتیبان‌گیری',
   };
