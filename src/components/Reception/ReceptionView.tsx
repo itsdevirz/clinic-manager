@@ -499,8 +499,8 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
       paymentMethods,
       paymentNotes: paymentMethods.length >= 2 ? paymentNotes.trim() : undefined,
       chequeDetails: chequePayload,
-      followUpDate: enableFollowUp ? followUpDate : undefined,
-      followUpReason: enableFollowUp ? followUpReason : undefined,
+      followUpDate: followUpDate || undefined,
+      followUpReason: followUpDate ? followUpReason : undefined,
       status: 'completed',
       registrationStatus,
     };
