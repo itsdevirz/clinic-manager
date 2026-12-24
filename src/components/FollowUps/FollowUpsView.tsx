@@ -202,7 +202,7 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
                   <th className="py-3 px-4 font-semibold">خدمت / علت مراجعه</th>
                   <th className="py-3 px-4 font-semibold">اپراتور</th>
                   <th className="py-3 px-4 font-semibold">مراجعه قبلی</th>
-                  <th className="py-3 px-4 font-semibold">تاریخ موعد بعدی</th>
+                  <th className="py-3 px-4 font-semibold">تاریخ و ساعت مراجعه بعدی</th>
                   <th className="py-3 px-4 font-semibold">وضعیت پیگیری</th>
                   <th className="py-3 px-4 font-semibold text-center">اقدام سریع</th>
                 </tr>
@@ -256,6 +256,9 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
                             onUpdateFollowUpStatus(item.id, item.status, item.notes, newDate);
                           }}
                         />
+                        {item.scheduledTime && (
+                          <span className="block text-[11px] text-slate-600 font-mono mt-1">ساعت: {item.scheduledTime}</span>
+                        )}
                         {isTodayItem && (
                           <span className="block text-[10px] text-sky-600 font-bold mt-0.5">موعد امروز</span>
                         )}
