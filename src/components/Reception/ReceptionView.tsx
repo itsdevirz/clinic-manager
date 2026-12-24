@@ -45,6 +45,7 @@ import {
   formatPersianDateReadable
 } from '../../utils/persianDate';
 import { PersianDatePicker } from '../Common/PersianDatePicker';
+import { PersianTimePicker } from '../Common/PersianTimePicker';
 
 interface ReceptionViewProps {
   patients: Patient[];
@@ -2032,16 +2033,15 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
               onChange={setFollowUpDate}
               label="تاریخ مراجعه بعدی (شمسی):"
               placeholder="انتخاب تاریخ مراجعه..."
+              presets={[]}
             />
           </div>
 
           <div>
-            <label className="block text-slate-600 mb-1 font-medium">ساعت مراجعه بعدی:</label>
-            <input
-              type="time"
+            <PersianTimePicker
               value={followUpTime}
-              onChange={(e) => setFollowUpTime(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-500 focus:outline-none"
+              onChange={setFollowUpTime}
+              label="ساعت مراجعه بعدی:"
             />
           </div>
           <div className="sm:col-span-2">
