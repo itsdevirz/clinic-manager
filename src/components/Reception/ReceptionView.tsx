@@ -51,7 +51,6 @@ interface ReceptionViewProps {
   patients: Patient[];
   services: ServiceDefinition[];
   operators: Operator[];
-  consumablesList: { name: string; cost: number }[];
   preselectedPatientId?: string;
   onAdmissionCreated: (admission: Admission, reminder?: FollowUpReminder) => boolean;
   onPatientCreated?: (patient: Patient) => void;
@@ -62,7 +61,6 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
   patients: incomingPatients,
   services: incomingServices,
   operators: incomingOperators,
-  consumablesList: incomingConsumablesList,
   preselectedPatientId,
   onAdmissionCreated,
   onOpenPatientDossier,
@@ -72,7 +70,6 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
   const patients = Array.isArray(incomingPatients) ? incomingPatients : [];
   const services = Array.isArray(incomingServices) ? incomingServices : [];
   const operators = Array.isArray(incomingOperators) ? incomingOperators : [];
-  const consumablesList = Array.isArray(incomingConsumablesList) ? incomingConsumablesList : [];
   const today = getTodayPersianDate();
 
   // Step 1: Patient Selection (Patients are created only in Patient Dossier)
@@ -253,10 +250,6 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
 
   // Step 3: Operator & Consumables
   const [selectedOperatorId, setSelectedOperatorId] = useState<string>(operators[0]?.id || '');
-  const [selectedConsumables, setSelectedConsumables] = useState<Record<string, boolean>>({
-    'عینک محافظ': true,
-    'حوله یکبار مصرف': true,
-  });
 
   // Step 4: Financial & Payment
   const [basePrice, setBasePrice] = useState<number>(services[0]?.defaultPrice || 0);
@@ -325,16 +318,6 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
     }
   }, [selectedService, today, isCustomPriceActive, isCustomServiceMode, quantity]);
 
-  // Consumables sum
-  const consumablesCost = useMemo(() => {
-    return consumablesList.reduce((sum, item) => {
-      if (selectedConsumables[item.name]) {
-        return sum + item.cost;
-      }
-      return sum;
-    }, 0);
-  }, [consumablesList, selectedConsumables]);
-
   // Calculations
   const cartServicesTotal = useMemo(
     () => selectedServicesCart.reduce((sum, item) => sum + item.totalAmount, 0),
@@ -343,8 +326,8 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
 
   const rawTotal = useMemo(() => {
     const currentServiceTotal = draftAlreadyAdded ? 0 : basePrice * quantity;
-    return cartServicesTotal + currentServiceTotal + consumablesCost;
-  }, [cartServicesTotal, draftAlreadyAdded, basePrice, quantity, consumablesCost]);
+    return cartServicesTotal + currentServiceTotal;
+  }, [cartServicesTotal, draftAlreadyAdded, basePrice, quantity]);
 
   const finalPayable = useMemo(() => {
     return Math.max(0, rawTotal - discount);
@@ -425,11 +408,6 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
 
     const operator = operators.find((op) => op.id === selectedOperatorId) || operators[0];
 
-    // Build consumables list
-    const usedConsumables = consumablesList
-      .filter((c) => selectedConsumables[c.name])
-      .map((c) => ({ name: c.name, cost: c.cost }));
-
     // Cheque payload
     let chequePayload: ChequeDetails | undefined = undefined;
     if (paymentMethods.includes('cheque')) {
@@ -489,7 +467,7 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
       date: today,
       timestamp: Date.now(),
       details: firstService.details || { notes: serviceNotes || undefined },
-      consumables: usedConsumables,
+      consumables: [],
       basePrice: firstService.unitPrice,
       quantity: firstService.quantity,
       discount,
@@ -528,8 +506,46 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
 
     setSelectedServicesCart([]);
     setDraftAlreadyAdded(false);
+    // Keep the selected patient for faster consecutive admissions.
+    // Reset service, pricing, payment, cheque and follow-up inputs for the next admission.
+    const defaultService = services.find((service) => getServiceMainDepartment(service.category) === selectedDepartment) || services[0];
+    setSelectedServicesCart([]);
+    setDraftAlreadyAdded(false);
+    setServiceSearchQuery('');
+    setServiceSubFilter('all');
+    setIsCustomServiceMode(false);
+    setCustomServiceName('');
+    setCustomServiceDept('beauty');
+    setIsCustomPriceActive(false);
+    setPricingCustomType('per_unit');
+    setQuantity(1);
+    setQuantityInput('1');
+    setDiscount(0);
+    setPaidAmount(0);
     setPaymentMethods(['pos']);
     setPaymentNotes('');
+    setSessionNumber(1);
+    setTotalSessions(defaultService?.defaultSessions || 8);
+    setInjectionSites([]);
+    setSurgeryType('بلفاروپلاستی پلک بالا');
+    setMesoType('مزوتراپی موی سر');
+    setServiceNotes('');
+    setFollowUpDate('');
+    setFollowUpTime('');
+    setFollowUpReason('');
+    setChequeIssuer('');
+    setChequeAmount(0);
+    setChequeDueDate(addDaysToPersianDate(today, 30));
+    setChequeNumber('');
+    setChequeBankName('بانک ملت');
+    setChequeNotes('');
+    if (defaultService) {
+      setSelectedServiceId(defaultService.id);
+      setBasePrice(defaultService.defaultPrice);
+      const defaultToman = Math.round(defaultService.defaultPrice / 10);
+      setUnitPriceToman(defaultToman);
+      setTotalPriceToman(defaultToman);
+    }
   };
 
   if (!selectedService) {
@@ -1581,7 +1597,7 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
       </div>
 
       {/* 3. Operator Selection & Consumables */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {/* Operator Selection */}
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
@@ -1634,60 +1650,6 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
           </div>
         </div>
 
-        {/* Consumables Checklist */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-            <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-xs">
-              ۴
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">اقلام و مواد مصرفی</h3>
-              <p className="text-xs text-slate-500">لوازم بهداشتی و مصرفی این پذیرش</p>
-            </div>
-          </div>
-
-          <div className="space-y-2 text-xs">
-            {consumablesList.map((item, idx) => {
-              const isChecked = !!selectedConsumables[item.name];
-              return (
-                <label
-                  key={idx}
-                  className={`p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition-colors ${
-                    isChecked
-                      ? 'bg-slate-50 border-slate-300'
-                      : 'bg-white border-slate-200/70 hover:bg-slate-50/50'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={(e) =>
-                        setSelectedConsumables({
-                          ...selectedConsumables,
-                          [item.name]: e.target.checked,
-                        })
-                      }
-                      className="rounded text-sky-600 focus:ring-sky-500 w-4 h-4"
-                    />
-                    <span className="font-medium text-slate-800">{item.name}</span>
-                  </div>
-                  <span className="font-mono tabular-nums text-slate-500 text-[11px]">
-                    {item.cost > 0 ? formatToman(item.cost) : 'رایگان'}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 flex justify-between text-xs text-slate-600">
-            <span>مجموع هزینه اقلام مصرفی:</span>
-            <span className="font-mono tabular-nums font-semibold text-slate-900">
-              {formatToman(consumablesCost)}
-            </span>
-          </div>
-        </div>
-      </div>
 
       {/* 4. Pricing, Calculation & Payment Mode */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-5">
