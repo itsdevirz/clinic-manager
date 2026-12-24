@@ -1431,7 +1431,6 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
           admissions={admissions}
           patients={patients}
           services={services}
-          onOpenPatientDossier={onOpenPatientDossier}
         />
       )}
 
