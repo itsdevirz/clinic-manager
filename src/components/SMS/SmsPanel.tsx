@@ -159,11 +159,11 @@ export const SmsPanel: React.FC<SmsPanelProps> = ({
       onToast('متن پیامک را وارد کنید یا یک قالب آماده انتخاب کنید.', 'error');
       return;
     }
-    const withoutPhone = recipients.filter((patient) => !/^09\\d{9}$/.test(normalizeDigits(patient.phone || '').trim()));
+    const withoutPhone = recipients.filter((patient) => !/^09\d{9}$/.test(normalizeDigits(patient.phone || '').trim()));
     if (withoutPhone.length) {
       onToast(`${withoutPhone.length} بیمار شماره همراه معتبر ندارند و از ارسال حذف شدند.`, 'info');
     }
-    const validRecipients = recipients.filter((patient) => /^09\\d{9}$/.test(normalizeDigits(patient.phone || '').trim()));
+    const validRecipients = recipients.filter((patient) => /^09\d{9}$/.test(normalizeDigits(patient.phone || '').trim()));
     if (!validRecipients.length) {
       onToast('شماره همراه معتبر برای ارسال وجود ندارد.', 'error');
       return;
