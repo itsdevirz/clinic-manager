@@ -45,7 +45,6 @@ import {
   formatPersianDateReadable
 } from '../../utils/persianDate';
 import { PersianDatePicker } from '../Common/PersianDatePicker';
-import { getApiUrl } from '../../utils/api';
 
 interface ReceptionViewProps {
   patients: Patient[];
@@ -287,12 +286,9 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
   const [chequeNotes, setChequeNotes] = useState('');
 
   // Follow-up appointment
-  const [followUpDate, setFollowUpDate] = useState<string>(
-    addDaysToPersianDate(today, services[0]?.followUpDaysDefault || 30)
-  );
-  const [followUpTime, setFollowUpTime] = useState<string>('10:00');
-  const [followUpReason, setFollowUpReason] = useState<string>(services[0]?.followUpNoteDefault || '');
-  const [enableFollowUp, setEnableFollowUp] = useState(true);
+  const [followUpDate, setFollowUpDate] = useState<string>('');
+  const [followUpTime, setFollowUpTime] = useState<string>('');
+  const [followUpReason, setFollowUpReason] = useState<string>('');
 
   // Preselected patient trigger
   useEffect(() => {
@@ -313,7 +309,7 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
     }
   }, [selectedPatient?.id, selectedPatient?.gender, selectedDepartment]);
 
-  // When service changes, update price and intelligent follow-up suggestions
+  // When service changes, update its default price and session settings
   useEffect(() => {
     if (selectedService && !isCustomServiceMode) {
       if (!isCustomPriceActive) {
@@ -322,9 +318,6 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
         setTotalPriceToman(defaultToman * quantity);
         setBasePrice(selectedService.defaultPrice);
       }
-      const days = selectedService.followUpDaysDefault || 30;
-      setFollowUpDate(addDaysToPersianDate(today, days));
-      setFollowUpReason(selectedService.followUpNoteDefault || `مراجعه بعدی جهت ${selectedService.name}`);
       if (selectedService.defaultSessions) {
         setTotalSessions(selectedService.defaultSessions);
       }
@@ -513,7 +506,7 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
     };
 
     let reminderPayload: FollowUpReminder | undefined = undefined;
-    if (enableFollowUp && followUpDate) {
+    if (followUpDate) {
       reminderPayload = {
         id: `flw-${Date.now()}`,
         patientId: selectedPatient.id,
@@ -524,32 +517,13 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
         operatorName: operator.name,
         previousVisitDate: today,
         scheduledDate: followUpDate,
+        scheduledTime: followUpTime || undefined,
         status: 'pending',
-        reason: followUpReason || `پیگیری نوبت ${newAdmission.serviceName}`,
+        reason: followUpReason.trim() || `پیگیری نوبت ${newAdmission.serviceName}`,
       };
     }
 
     if (!onAdmissionCreated(newAdmission, reminderPayload)) return;
-
-    if (registrationStatus === 'final' && enableFollowUp && followUpDate && followUpTime && selectedPatient.phone?.trim()) {
-      fetch(getApiUrl('/api/sms/appointment'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: selectedPatient.phone,
-          patientName: `${selectedPatient.firstName} ${selectedPatient.lastName}`,
-          date: followUpDate,
-          time: followUpTime,
-        }),
-      })
-        .then(async (response) => {
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok || !result.success) {
-            alert(result.message || 'پذیرش ثبت شد، اما ارسال پیامک نوبت بعدی ناموفق بود.');
-          }
-        })
-        .catch(() => alert('پذیرش ثبت شد، اما ارتباط با سرویس پیامک برقرار نشد.'));
-    }
 
     setSelectedServicesCart([]);
     setDraftAlreadyAdded(false);
@@ -2039,64 +2013,48 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
         </div>
       </div>
 
-      {/* 5. Follow-up Intelligent Recommendation */}
+      {/* 5. Next Visit */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-xs">
-              ۶
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">پیشنهاد هوشمند زمان مراجعه بعدی</h3>
-              <p className="text-xs text-slate-500">
-                بر اساس پروتکل درمانی خدمت {selectedService.name}
-              </p>
-            </div>
+        <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+          <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-xs">
+            ۶
           </div>
-
-          <label className="flex items-center gap-2 cursor-pointer text-xs">
-            <input
-              type="checkbox"
-              checked={enableFollowUp}
-              onChange={(e) => setEnableFollowUp(e.target.checked)}
-              className="rounded text-sky-600 w-4 h-4"
-            />
-            <span className="text-slate-700 font-medium">ثبت در تقویم پیگیری</span>
-          </label>
+          <div>
+            <h3 className="font-bold text-slate-900 text-sm">مراجعه بعدی</h3>
+            <p className="text-xs text-slate-500">اطلاعات مراجعه بعدی را در صورت نیاز وارد کنید.</p>
+          </div>
         </div>
 
-        {enableFollowUp && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs items-start">
-            <div>
-              <PersianDatePicker
-                value={followUpDate}
-                onChange={setFollowUpDate}
-                label="تاریخ مراجعه بعدی (شمسی):"
-                placeholder="انتخاب تاریخ مراجعه..."
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-600 mb-1 font-medium">ساعت مراجعه بعدی:</label>
-              <input
-                type="time"
-                value={followUpTime}
-                onChange={(e) => setFollowUpTime(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-500 focus:outline-none"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-slate-600 mb-1 font-medium">علت و عنوان نوبت بعدی:</label>
-              <input
-                type="text"
-                value={followUpReason}
-                onChange={(e) => setFollowUpReason(e.target.value)}
-                placeholder="مثلاً: جلسه دوم لیزر یا کشیدن بخیه"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-500 focus:outline-none"
-              />
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs items-start">
+          <div>
+            <PersianDatePicker
+              value={followUpDate}
+              onChange={setFollowUpDate}
+              label="تاریخ مراجعه بعدی (شمسی):"
+              placeholder="انتخاب تاریخ مراجعه..."
+            />
           </div>
-        )}
+
+          <div>
+            <label className="block text-slate-600 mb-1 font-medium">ساعت مراجعه بعدی:</label>
+            <input
+              type="time"
+              value={followUpTime}
+              onChange={(e) => setFollowUpTime(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-500 focus:outline-none"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-slate-600 mb-1 font-medium">علت و عنوان مراجعه بعدی:</label>
+            <input
+              type="text"
+              value={followUpReason}
+              onChange={(e) => setFollowUpReason(e.target.value)}
+              placeholder="عنوان یا علت مراجعه بعدی"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-sky-500 focus:outline-none"
+            />
+          </div>
+        </div>
       </div>
 
       {/* Final Action Bar */}
