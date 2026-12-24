@@ -59,6 +59,7 @@ import { EditAdmissionModal } from '../Admission/EditAdmissionModal';
 import { PersianDatePicker } from '../Common/PersianDatePicker';
 import { PersianYearPicker } from '../Common/PersianYearPicker';
 import { ServicePatientAnalytics } from './ServicePatientAnalytics';
+import { ClinicAnalytics } from './ClinicAnalytics';
 import { ReceivablesManager } from './ReceivablesManager';
 import { AdminToolsPanel } from './AdminToolsPanel';
 import { Patient } from '../../types';
@@ -177,6 +178,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   // Sub-tabs in Management
   type AdminTab =
     | 'financial'
+    | 'analytics'
     | 'service_analytics'
     | 'receivables'
     | 'lines'
@@ -1376,6 +1378,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
           <div className="management-navigation-items">
             {[
               { id: 'financial' as AdminTab, label: 'گزارش مالی' },
+              { id: 'analytics' as AdminTab, label: 'آنالیز' },
               { id: 'service_analytics' as AdminTab, label: 'آمار بیماران' },
               {
                 id: 'receivables' as AdminTab,
@@ -1421,6 +1424,16 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
           </div>
         </section>
       </nav>
+
+      {/* Tab: Finalized invoices and service analytics */}
+      {activeAdminTab === 'analytics' && (
+        <ClinicAnalytics
+          admissions={admissions}
+          patients={patients}
+          services={services}
+          onOpenPatientDossier={onOpenPatientDossier}
+        />
+      )}
 
       {/* Tab: Service & Patient Volume Analytics */}
       {activeAdminTab === 'service_analytics' && (
