@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Clock, Check } from 'lucide-react';
+import { Clock } from 'lucide-react';
 
 interface PersianTimePickerProps {
   value: string;
@@ -8,7 +8,7 @@ interface PersianTimePickerProps {
   placeholder?: string;
 }
 
-const toPersianDigits = (value: string) => value.replace(/\\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+const toPersianDigits = (value: string) => value.replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
 
 export const PersianTimePicker: React.FC<PersianTimePickerProps> = ({
   value,
@@ -19,15 +19,18 @@ export const PersianTimePicker: React.FC<PersianTimePickerProps> = ({
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<'hour' | 'minute'>('hour');
   const [hour, setHour] = useState(10);
+  const [minute, setMinute] = useState(0);
   const [period, setPeriod] = useState<'am' | 'pm'>('am');
 
   const openPicker = () => {
     if (value) {
-      const [hours] = value.split(':').map(Number);
+      const [hours, minutes] = value.split(':').map(Number);
       setHour(hours % 12 || 12);
+      setMinute(minutes || 0);
       setPeriod(hours >= 12 ? 'pm' : 'am');
     } else {
       setHour(10);
+      setMinute(0);
       setPeriod('am');
     }
     setStep('hour');
@@ -41,6 +44,7 @@ export const PersianTimePicker: React.FC<PersianTimePickerProps> = ({
 
   const selectMinute = (minute: number) => {
     const hour24 = (hour % 12) + (period === 'pm' ? 12 : 0);
+    setMinute(minute);
     onChange(`${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
     setOpen(false);
   };
@@ -85,7 +89,7 @@ export const PersianTimePicker: React.FC<PersianTimePickerProps> = ({
               onClick={() => setStep('minute')}
               className={`rounded-lg px-3 py-1.5 text-sm font-bold ${step === 'minute' ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600'}`}
             >
-              {value ? toPersianDigits(value.split(':')[1] || '۰۰') : '۰۰'}
+              {toPersianDigits(String(minute).padStart(2, '0'))}
             </button>
             <div className="flex gap-1 mr-2">
               <button type="button" onClick={() => setPeriod('am')} className={`px-2 py-1 rounded-md text-[10px] ${period === 'am' ? 'bg-sky-50 text-sky-700 font-bold' : 'text-slate-400'}`}>ق.ظ</button>
