@@ -1596,7 +1596,7 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
         </div>
       </div>
 
-      {/* 3. Operator Selection & Consumables */}
+      {/* 3. Operator Selection */}
       <div className="grid grid-cols-1 gap-6">
         {/* Operator Selection */}
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
@@ -1649,7 +1649,7 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
             })}
           </div>
         </div>
-
+      </div>
 
       {/* 4. Pricing, Calculation & Payment Mode */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-5">
