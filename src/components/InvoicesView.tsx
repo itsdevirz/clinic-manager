@@ -13,6 +13,7 @@ interface InvoicesViewProps {
   operators: Operator[];
   onAdmissionCreated: (admission: Admission, reminder?: FollowUpReminder) => boolean;
   onUpdateAdmission: (admission: Admission) => void;
+  onDeleteVoidedAdmission: (admission: Admission) => void;
   onUpdateFollowUpStatus: (id: string, status: 'cancelled' | 'attended', notes?: string) => void;
   onToast: (message: string, type?: 'success' | 'error' | 'info') => void;
   onPrintAdmission: (admission: Admission) => void;
@@ -27,7 +28,7 @@ const paymentLabels: Record<PaymentMethod, string> = {
 
 export const InvoicesView: React.FC<InvoicesViewProps> = ({
   admissions, patients, services, operators, onAdmissionCreated,
-  onUpdateAdmission, onUpdateFollowUpStatus, onToast, onPrintAdmission,
+  onUpdateAdmission, onDeleteVoidedAdmission, onUpdateFollowUpStatus, onToast, onPrintAdmission,
 }) => {
   const [tab, setTab] = useState<ViewTab>('active');
   const [search, setSearch] = useState('');
@@ -190,6 +191,19 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     onToast('فاکتور ابطال شد و در سوابق باقی ماند.', 'success');
   };
 
+  const deleteVoidedInvoice = (admission: Admission) => {
+    if (admission.status !== 'cancelled') {
+      onToast('فقط فاکتورهای ابطال‌شده قابل حذف هستند.', 'error');
+      return;
+    }
+    const confirmed = window.confirm(
+      `فاکتور ابطال‌شده ${admission.admissionNumber} برای بیمار ${admission.patientName} به‌صورت دائمی حذف شود؟ این عملیات قابل بازگشت نیست.`
+    );
+    if (!confirmed) return;
+    onDeleteVoidedAdmission(admission);
+    onToast('فاکتور ابطال‌شده به‌صورت دائمی حذف شد.', 'success');
+  };
+
   const completeDeposit = (admission: Admission) => {
     const remaining = Math.max(0, admission.finalAmount - (admission.deposit?.amount || 0));
     const method = balanceMethods[admission.id] || 'pos';
@@ -230,7 +244,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-lg font-bold text-slate-900">فاکتورها و بیعانه‌ها</h2>
-          <p className="mt-1 text-xs leading-6 text-slate-500">ثبت و پیگیری فاکتورها، ابطال بدون حذف و تسویه بیعانه عمل‌ها</p>
+          <p className="mt-1 text-xs leading-6 text-slate-500">ثبت و پیگیری فاکتورها، مشاهده و حذف فاکتورهای ابطال‌شده و تسویه بیعانه عمل‌ها</p>
         </div>
         <button onClick={() => { setShowDepositForm(v => !v); setTab('deposits'); }} className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-sky-700">
           <Plus className="h-4 w-4" /> ثبت نوبت عمل با بیعانه
@@ -279,7 +293,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                 <td className="whitespace-nowrap px-4 py-3 font-mono text-emerald-700">{formatToman(a.paidAmount)} تومان</td>
                 <td className="whitespace-nowrap px-4 py-3 font-mono text-amber-700">{formatToman(a.debtAmount)} تومان</td>
                 <td className="min-w-[190px] px-4 py-3"><div className="mb-2 flex items-center gap-1.5">{a.status==='cancelled'?<><Ban className="h-3.5 w-3.5 text-rose-600" /><span className="font-bold text-rose-700">ابطال‌شده</span></>:a.deposit?.status==='reserved'?<><Clock3 className="h-3.5 w-3.5 text-amber-600" /><span className="font-bold text-amber-700">منتظر انجام عمل</span></>:a.deposit?.status==='completed'?<><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /><span className="font-bold text-emerald-700">عمل انجام و تسویه شد</span></>:<span className="font-semibold text-slate-600">فعال</span>}</div>
-                  <div className="flex flex-wrap gap-1.5">{a.status!=='cancelled' && <button onClick={()=>onPrintAdmission(a)} className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200">چاپ فاکتور</button>}{a.status!=='cancelled' && (!a.deposit || a.deposit.status!=='reserved') && <button onClick={()=>voidInvoice(a)} className="rounded-lg bg-rose-50 px-2 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100">ابطال فاکتور</button>}{a.deposit?.status==='reserved' && a.status!=='cancelled' && <button onClick={()=>voidInvoice(a)} className="rounded-lg bg-rose-50 px-2 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100">لغو نوبت / ابطال</button>}</div>
+                  <div className="flex flex-wrap gap-1.5">{a.status!=='cancelled' && <button onClick={()=>onPrintAdmission(a)} className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200">چاپ فاکتور</button>}{a.status!=='cancelled' && (!a.deposit || a.deposit.status!=='reserved') && <button onClick={()=>voidInvoice(a)} className="rounded-lg bg-rose-50 px-2 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100">ابطال فاکتور</button>}{a.deposit?.status==='reserved' && a.status!=='cancelled' && <button onClick={()=>voidInvoice(a)} className="rounded-lg bg-rose-50 px-2 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100">لغو نوبت / ابطال</button>}{tab==='voided' && a.status==='cancelled' && <button onClick={()=>deleteVoidedInvoice(a)} className="rounded-lg bg-rose-600 px-2 py-1.5 text-[10px] font-bold text-white hover:bg-rose-700">حذف دائمی</button>}</div>
                   {tab==='deposits' && a.deposit?.status==='reserved' && a.status!=='cancelled' && <div className="mt-3 space-y-2 rounded-xl border border-emerald-100 bg-emerald-50/50 p-3"><div className="text-[10px] leading-5 text-slate-600">مانده قابل دریافت: <strong className="text-emerald-800">{formatToman(Math.max(0,a.finalAmount-(a.deposit.amount||0)))} تومان</strong></div><input type="number" min="0" placeholder={String(Math.round(Math.max(0,a.finalAmount-(a.deposit.amount||0))/10))} value={balanceAmounts[a.id]??''} onChange={e=>setBalanceAmounts(prev=>({...prev,[a.id]:e.target.value}))} className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs" /><select value={balanceMethods[a.id]||'pos'} onChange={e=>setBalanceMethods(prev=>({...prev,[a.id]:e.target.value as PaymentMethod}))} className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs">{Object.entries(paymentLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><button onClick={()=>completeDeposit(a)} className="w-full rounded-lg bg-emerald-600 px-2 py-2 text-[10px] font-bold text-white hover:bg-emerald-700"><CheckCircle2 className="ml-1 inline h-3.5 w-3.5" /> دریافت مانده و تسویه فاکتور</button></div>}
                 </td>
               </tr>)}
@@ -287,7 +301,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
           </table></div>
         )}
       </div>
-      <p className="text-[11px] leading-6 text-slate-400">فاکتور ابطال‌شده حذف نمی‌شود. بیعانه در مبلغ پرداخت‌شده همان فاکتور ثبت می‌ماند و با دریافت مانده، مبلغ کل فاکتور فقط یک‌بار در گزارش درآمد محاسبه می‌شود.</p>
+      <p className="text-[11px] leading-6 text-slate-400">فاکتورهای ابطال‌شده تا زمان حذف دائمی در سوابق باقی می‌مانند. حذف فقط از زبانه فاکتورهای ابطال‌شده امکان‌پذیر است.</p>
     </div>
   );
 };
