@@ -2104,7 +2104,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {searchedOperatorStats.map((stat) => (
-                  <tr key={stat.operator.id} onClick={() => setSelectedOperatorReportId(stat.operator.id)} className={`cursor-pointer hover:bg-sky-50/70 transition-colors ${selectedOperatorReportId === stat.operator.id ? 'bg-sky-50' : ''}`}>
+                  <tr key={stat.operator.id} onClick={() => { setSelectedOperatorReportId(stat.operator.id); setSelectedOperatorServiceName(null); setOperatorPatientSearch(''); }} className={`cursor-pointer hover:bg-sky-50/70 transition-colors ${selectedOperatorReportId === stat.operator.id ? 'bg-sky-50' : ''}`}>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-slate-900">{stat.operator.name}</span>
@@ -2144,7 +2144,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                     </td>
                     <td className="py-3 px-3 text-center">
                       <div className="flex items-center justify-center gap-1.5">
-                        <button onClick={() => setSelectedOperatorReportId(stat.operator.id)} className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100">گزارش کارکرد</button>
+                        <button onClick={() => { setSelectedOperatorReportId(stat.operator.id); setSelectedOperatorServiceName(null); setOperatorPatientSearch(''); }} className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100">گزارش کارکرد</button>
                         <button onClick={(event) => { event.stopPropagation(); handleStartEditOperator(stat.operator); }} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200/90 rounded-xl font-semibold transition-all cursor-pointer" title={`ویرایش کامل مشخصات ${stat.operator.name}`}>
                           <Edit2 className="w-3.5 h-3.5" /><span>ویرایش</span>
                         </button>
@@ -2197,7 +2197,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                   </tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {operatorReport.rows.map((row: any) => {
-                      const nameParts = row.patientName.trim().split(/\\s+/);
+                      const nameParts = row.patientName.trim().split(/\s+/);
                       return <tr key={row.id} className="hover:bg-slate-50">
                         <td className="px-3 py-3 font-semibold">{nameParts[0] || '—'}</td><td className="px-3 py-3">{nameParts.slice(1).join(' ') || '—'}</td><td className="px-3 py-3 font-mono">{row.nationalId || '—'}</td><td className="px-3 py-3 font-mono">{row.phone || '—'}</td><td className="px-3 py-3">{row.serviceName}</td><td className="px-3 py-3">{row.operatorName}</td><td className="px-3 py-3 whitespace-nowrap font-bold text-emerald-700">{formatToman(row.payableAmount)} تومان</td>
                       </tr>;
