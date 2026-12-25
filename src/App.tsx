@@ -482,6 +482,17 @@ export default function App() {
               onOpenPatientDossier={handleOpenPatientDossier}
               onPrintAdmission={(adm) => setActiveReceiptAdmission(adm)}
               onUpdateAdmission={handleUpdateAdmission}
+              onDeleteVoidedAdmission={(admission) => {
+                if (admission.status !== 'cancelled') {
+                  addToast('فقط فاکتورهای ابطال‌شده قابل حذف هستند.', 'error');
+                  return;
+                }
+                setClinicData(prev => ({
+                  ...prev,
+                  admissions: prev.admissions.filter(item => item.id !== admission.id),
+                  followUps: prev.followUps.filter(item => item.admissionId !== admission.id),
+                }));
+              }}
               onNavigateToFollowUps={() => setCurrentTab('followups')}
             />
           )}
