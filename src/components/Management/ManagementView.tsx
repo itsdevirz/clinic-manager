@@ -356,8 +356,8 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
     [operators, selectedOperatorReportId]
   );
 
-  const operatorReport = useMemo(() => {
-    if (!selectedOperator) return { groups: [], rows: [] as any[] };
+  const operatorReport = useMemo<{ groups: Array<{ name: string; count: number; totalAmount: number }>; rows: any[]; totalRows: number; totalAmount: number }>(() => {
+    if (!selectedOperator) return { groups: [], rows: [], totalRows: 0, totalAmount: 0 };
     const admissionsForOperator = filteredAdmissions.filter((admission) => admission.operatorId === selectedOperator.id);
     const rows = admissionsForOperator.flatMap((admission) => {
       const items = admission.serviceItems?.length ? admission.serviceItems : [{
@@ -391,9 +391,9 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
       });
     });
     const query = operatorPatientSearch.trim().toLocaleLowerCase();
-    const filteredRows = rows.filter((row) => !query || [
+    const filteredRows = rows.filter((row) => (!selectedOperatorServiceName || row.serviceName === selectedOperatorServiceName) && (!query || [
       row.patientName, row.nationalId, row.phone, row.serviceName
-    ].some((value) => String(value).toLocaleLowerCase().includes(query)));
+    ].some((value) => String(value).toLocaleLowerCase().includes(query))));
     const grouped = new Map<string, { name: string; count: number; totalAmount: number }>();
     rows.forEach((row) => {
       const current = grouped.get(row.serviceName) || { name: row.serviceName, count: 0, totalAmount: 0 };
@@ -407,7 +407,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
       totalRows: rows.length,
       totalAmount: rows.reduce((sum, row) => sum + row.payableAmount, 0),
     };
-  }, [selectedOperator, filteredAdmissions, operatorPatientSearch]);
+  }, [selectedOperator, filteredAdmissions, operatorPatientSearch, selectedOperatorServiceName]);
 
   // Service Lines performance computation
   const lineStats = useMemo(() => {
@@ -681,6 +681,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   const [operatorSearch, setOperatorSearch] = useState('');
   const [selectedOperatorReportId, setSelectedOperatorReportId] = useState<string | null>(null);
   const [operatorPatientSearch, setOperatorPatientSearch] = useState('');
+  const [selectedOperatorServiceName, setSelectedOperatorServiceName] = useState<string | null>(null);
 
 
   // Close operator edit modal on Escape
@@ -2163,7 +2164,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                   <h5 className="font-bold text-slate-900 text-sm">گزارش کارکرد: {selectedOperator.name}</h5>
                   <p className="mt-1 text-[11px] text-slate-500">بر اساس خدمات ثبت‌شده در {activeRangeTitle}</p>
                 </div>
-                <button onClick={() => { setSelectedOperatorReportId(null); setOperatorPatientSearch(''); }} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600">بستن گزارش</button>
+                <button onClick={() => { setSelectedOperatorReportId(null); setOperatorPatientSearch(''); setSelectedOperatorServiceName(null); }} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600">بستن گزارش</button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div className="rounded-xl bg-white border border-slate-100 p-3"><div className="text-[11px] text-slate-500">تعداد خدمات</div><div className="mt-1 text-xl font-black tabular-nums">{operatorReport.totalRows?.toLocaleString('fa-IR') || '۰'}</div></div>
@@ -2174,16 +2175,19 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                 <h6 className="font-bold text-xs text-slate-700">خدمات به تفکیک</h6>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {operatorReport.groups.map((group) => (
-                    <div key={group.name} className="rounded-xl border border-slate-200 bg-white p-3">
+                    <button type="button" key={group.name} onClick={() => setSelectedOperatorServiceName((current) => current === group.name ? null : group.name)} className={`text-right rounded-xl border p-3 transition-colors ${selectedOperatorServiceName === group.name ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white hover:border-sky-200'}`}>
                       <div className="font-bold text-xs text-slate-800">{group.name}</div>
                       <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500"><span>{group.count.toLocaleString('fa-IR')} خدمت</span><strong className="text-slate-800">{formatToman(group.totalAmount)} تومان</strong></div>
-                    </div>
+                    </button>
                   ))}
                   {operatorReport.groups.length === 0 && <div className="text-xs text-slate-400">خدمتی در این بازه ثبت نشده است.</div>}
                 </div>
               </div>
               <div className="relative">
                 <Search className="absolute right-3 top-2.5 w-4 h-4 text-slate-400" />
+                <div className="absolute left-3 top-2.5 flex items-center gap-2">
+                  {selectedOperatorServiceName && <button type="button" onClick={() => setSelectedOperatorServiceName(null)} className="text-[10px] text-sky-700">نمایش همه خدمات</button>}
+                </div>
                 <input value={operatorPatientSearch} onChange={(e) => setOperatorPatientSearch(e.target.value)} placeholder="جستجوی بیمار بر اساس نام، کد ملی یا شماره تماس..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-9 pl-3 text-xs outline-none focus:ring-2 focus:ring-sky-100" />
               </div>
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
