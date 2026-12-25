@@ -136,6 +136,11 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   onToast,
 }) => {
   const [editingAdmission, setEditingAdmission] = useState<Admission | null>(null);
+  // Operator report state must be initialized before any memo reads it.
+  const [operatorSearch, setOperatorSearch] = useState('');
+  const [selectedOperatorReportId, setSelectedOperatorReportId] = useState<string | null>(null);
+  const [operatorPatientSearch, setOperatorPatientSearch] = useState('');
+  const [selectedOperatorServiceName, setSelectedOperatorServiceName] = useState<string | null>(null);
   // PIN Verification State
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
@@ -678,10 +683,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   const [editOpActive, setEditOpActive] = useState<boolean>(true);
   const [isDeletingOpConfirm, setIsDeletingOpConfirm] = useState(false);
   const [operatorFeedbackMsg, setOperatorFeedbackMsg] = useState<string | null>(null);
-  const [operatorSearch, setOperatorSearch] = useState('');
-  const [selectedOperatorReportId, setSelectedOperatorReportId] = useState<string | null>(null);
-  const [operatorPatientSearch, setOperatorPatientSearch] = useState('');
-  const [selectedOperatorServiceName, setSelectedOperatorServiceName] = useState<string | null>(null);
+
 
 
   // Close operator edit modal on Escape
