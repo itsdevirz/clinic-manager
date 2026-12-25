@@ -325,20 +325,19 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
     return max * 1.15;
   }, [managementChartData]);
 
-  // Operator performance computation
+  // Operator performance is calculated from each service item, not just invoice count.
   const operatorStats = useMemo(() => {
     return operators.map((op) => {
       const opAdmissions = filteredAdmissions.filter((a) => a.operatorId === op.id);
-      const totalServiceValue = opAdmissions.reduce((sum, a) => sum + a.finalAmount, 0);
-      const totalCollected = opAdmissions.reduce((sum, a) => sum + a.paidAmount, 0);
-      const commissionAmount = Math.round((totalServiceValue * op.commissionRate) / 100);
-
-      // Unique patients
+      const serviceCount = opAdmissions.reduce((count, admission) =>
+        count + (admission.serviceItems?.length || 1), 0);
+      const totalServiceValue = opAdmissions.reduce((sum, a) => sum + (Number(a.finalAmount) || 0), 0);
+      const totalCollected = opAdmissions.reduce((sum, a) => sum + (Number(a.paidAmount) || 0), 0);
+      const commissionAmount = Math.round((totalServiceValue * (Number(op.commissionRate) || 0)) / 100);
       const patientIds = new Set(opAdmissions.map((a) => a.patientId));
-
       return {
         operator: op,
-        serviceCount: opAdmissions.length,
+        serviceCount,
         patientCount: patientIds.size,
         totalServiceValue,
         totalCollected,
@@ -346,6 +345,69 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
       };
     });
   }, [operators, filteredAdmissions]);
+
+  const searchedOperatorStats = useMemo(() => {
+    const query = operatorSearch.trim().toLocaleLowerCase();
+    return operatorStats.filter((stat) => !query || stat.operator.name.toLocaleLowerCase().includes(query));
+  }, [operatorStats, operatorSearch]);
+
+  const selectedOperator = useMemo(
+    () => operators.find((operator) => operator.id === selectedOperatorReportId) || null,
+    [operators, selectedOperatorReportId]
+  );
+
+  const operatorReport = useMemo(() => {
+    if (!selectedOperator) return { groups: [], rows: [] as any[] };
+    const admissionsForOperator = filteredAdmissions.filter((admission) => admission.operatorId === selectedOperator.id);
+    const rows = admissionsForOperator.flatMap((admission) => {
+      const items = admission.serviceItems?.length ? admission.serviceItems : [{
+        serviceId: admission.serviceId,
+        serviceName: admission.serviceName,
+        quantity: admission.quantity || 1,
+        unitPrice: admission.basePrice || admission.finalAmount || 0,
+        totalAmount: admission.finalAmount || 0,
+      }];
+      const amounts = items.map((item) => Math.max(0, Number(item.totalAmount) || (Number(item.unitPrice) || 0) * (Number(item.quantity) || 1)));
+      const grossTotal = amounts.reduce((sum, amount) => sum + amount, 0);
+      let allocated = 0;
+      return items.map((item, index) => {
+        const payableAmount = index === items.length - 1
+          ? Math.max(0, (Number(admission.finalAmount) || 0) - allocated)
+          : grossTotal > 0
+            ? Math.round((Number(admission.finalAmount) || 0) * amounts[index] / grossTotal)
+            : Math.round((Number(admission.finalAmount) || 0) / items.length);
+        allocated += payableAmount;
+        return {
+          id: `${admission.id}-${item.serviceId || item.serviceName}-${index}`,
+          patientId: admission.patientId,
+          patientName: admission.patientName || '',
+          nationalId: admission.patientNationalId || '',
+          phone: admission.patientPhone || '',
+          serviceName: item.serviceName || admission.serviceName || '—',
+          operatorName: admission.operatorName || selectedOperator.name,
+          payableAmount,
+          date: admission.date,
+        };
+      });
+    });
+    const query = operatorPatientSearch.trim().toLocaleLowerCase();
+    const filteredRows = rows.filter((row) => !query || [
+      row.patientName, row.nationalId, row.phone, row.serviceName
+    ].some((value) => String(value).toLocaleLowerCase().includes(query)));
+    const grouped = new Map<string, { name: string; count: number; totalAmount: number }>();
+    rows.forEach((row) => {
+      const current = grouped.get(row.serviceName) || { name: row.serviceName, count: 0, totalAmount: 0 };
+      current.count += 1;
+      current.totalAmount += row.payableAmount;
+      grouped.set(row.serviceName, current);
+    });
+    return {
+      groups: Array.from(grouped.values()).sort((a, b) => b.count - a.count),
+      rows: filteredRows,
+      totalRows: rows.length,
+      totalAmount: rows.reduce((sum, row) => sum + row.payableAmount, 0),
+    };
+  }, [selectedOperator, filteredAdmissions, operatorPatientSearch]);
 
   // Service Lines performance computation
   const lineStats = useMemo(() => {
@@ -616,6 +678,10 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   const [editOpActive, setEditOpActive] = useState<boolean>(true);
   const [isDeletingOpConfirm, setIsDeletingOpConfirm] = useState(false);
   const [operatorFeedbackMsg, setOperatorFeedbackMsg] = useState<string | null>(null);
+  const [operatorSearch, setOperatorSearch] = useState('');
+  const [selectedOperatorReportId, setSelectedOperatorReportId] = useState<string | null>(null);
+  const [operatorPatientSearch, setOperatorPatientSearch] = useState('');
+
 
   // Close operator edit modal on Escape
   useEffect(() => {
@@ -1930,20 +1996,26 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div>
-              <h4 className="font-bold text-slate-900 text-sm">مدیریت اپراتورها و محاسبه سهم کارکرد</h4>
-              <p className="text-xs text-slate-500">
-                بررسی عملکرد در بازه {activeRangeTitle}
-              </p>
-            </div>
-            <button
+          <div className="flex flex-col gap-3 pb-3 border-b border-slate-100">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h4 className="font-bold text-slate-900 text-sm">مدیریت اپراتورها و محاسبه سهم کارکرد</h4>
+                <p className="text-xs text-slate-500">
+                  بررسی عملکرد در بازه {activeRangeTitle}
+                </p>
+              </div>
+              <button
               onClick={() => setIsAddingOperator(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer shadow-xs"
             >
               <Plus className="w-4 h-4" />
               <span>+ افزودن اپراتور جدید</span>
-            </button>
+              </button>
+            </div>
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="absolute right-3 top-2.5 w-4 h-4 text-slate-400" />
+              <input value={operatorSearch} onChange={(e) => setOperatorSearch(e.target.value)} placeholder="جستجوی نام اپراتور..." className="w-full pr-9 pl-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-100" />
+            </div>
           </div>
 
           {/* Add Operator Form */}
@@ -2030,8 +2102,8 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                {operatorStats.map((stat) => (
-                  <tr key={stat.operator.id} className="hover:bg-slate-50/70 transition-colors">
+                {searchedOperatorStats.map((stat) => (
+                  <tr key={stat.operator.id} onClick={() => setSelectedOperatorReportId(stat.operator.id)} className={`cursor-pointer hover:bg-sky-50/70 transition-colors ${selectedOperatorReportId === stat.operator.id ? 'bg-sky-50' : ''}`}>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-slate-900">{stat.operator.name}</span>
@@ -2070,20 +2142,68 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                       {formatToman(stat.commissionAmount)}
                     </td>
                     <td className="py-3 px-3 text-center">
-                      <button
-                        onClick={() => handleStartEditOperator(stat.operator)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200/90 rounded-xl font-semibold transition-all cursor-pointer shadow-2xs group"
-                        title={`ویرایش کامل مشخصات ${stat.operator.name}`}
-                      >
-                        <Edit2 className="w-3.5 h-3.5 text-sky-600 group-hover:scale-110 transition-transform" />
-                        <span>ویرایش</span>
-                      </button>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button onClick={() => setSelectedOperatorReportId(stat.operator.id)} className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100">گزارش کارکرد</button>
+                        <button onClick={(event) => { event.stopPropagation(); handleStartEditOperator(stat.operator); }} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200/90 rounded-xl font-semibold transition-all cursor-pointer" title={`ویرایش کامل مشخصات ${stat.operator.name}`}>
+                          <Edit2 className="w-3.5 h-3.5" /><span>ویرایش</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {searchedOperatorStats.length === 0 && <div className="py-8 text-center text-xs text-slate-400">اپراتوری با این نام پیدا نشد.</div>}
           </div>
+
+          {selectedOperator && (
+            <section className="rounded-2xl border border-sky-200 bg-sky-50/30 p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h5 className="font-bold text-slate-900 text-sm">گزارش کارکرد: {selectedOperator.name}</h5>
+                  <p className="mt-1 text-[11px] text-slate-500">بر اساس خدمات ثبت‌شده در {activeRangeTitle}</p>
+                </div>
+                <button onClick={() => { setSelectedOperatorReportId(null); setOperatorPatientSearch(''); }} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600">بستن گزارش</button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="rounded-xl bg-white border border-slate-100 p-3"><div className="text-[11px] text-slate-500">تعداد خدمات</div><div className="mt-1 text-xl font-black tabular-nums">{operatorReport.totalRows?.toLocaleString('fa-IR') || '۰'}</div></div>
+                <div className="rounded-xl bg-white border border-slate-100 p-3"><div className="text-[11px] text-slate-500">مبلغ کل انجام‌شده</div><div className="mt-1 text-lg font-black tabular-nums">{formatToman(operatorReport.totalAmount || 0)} تومان</div></div>
+                <div className="rounded-xl bg-white border border-slate-100 p-3"><div className="text-[11px] text-slate-500">سهم اپراتور</div><div className="mt-1 text-lg font-black tabular-nums text-emerald-700">{formatToman(Math.round((operatorReport.totalAmount || 0) * selectedOperator.commissionRate / 100))} تومان</div></div>
+              </div>
+              <div className="space-y-2">
+                <h6 className="font-bold text-xs text-slate-700">خدمات به تفکیک</h6>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {operatorReport.groups.map((group) => (
+                    <div key={group.name} className="rounded-xl border border-slate-200 bg-white p-3">
+                      <div className="font-bold text-xs text-slate-800">{group.name}</div>
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500"><span>{group.count.toLocaleString('fa-IR')} خدمت</span><strong className="text-slate-800">{formatToman(group.totalAmount)} تومان</strong></div>
+                    </div>
+                  ))}
+                  {operatorReport.groups.length === 0 && <div className="text-xs text-slate-400">خدمتی در این بازه ثبت نشده است.</div>}
+                </div>
+              </div>
+              <div className="relative">
+                <Search className="absolute right-3 top-2.5 w-4 h-4 text-slate-400" />
+                <input value={operatorPatientSearch} onChange={(e) => setOperatorPatientSearch(e.target.value)} placeholder="جستجوی بیمار بر اساس نام، کد ملی یا شماره تماس..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-9 pl-3 text-xs outline-none focus:ring-2 focus:ring-sky-100" />
+              </div>
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table className="w-full min-w-[850px] text-right text-xs">
+                  <thead className="bg-slate-100 text-slate-600"><tr>
+                    <th className="px-3 py-3">نام</th><th className="px-3 py-3">نام خانوادگی</th><th className="px-3 py-3">کد ملی</th><th className="px-3 py-3">شماره تماس</th><th className="px-3 py-3">نوع خدمت</th><th className="px-3 py-3">اپراتور</th><th className="px-3 py-3">مبلغ پرداختی</th>
+                  </tr></thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {operatorReport.rows.map((row: any) => {
+                      const nameParts = row.patientName.trim().split(/\\s+/);
+                      return <tr key={row.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-3 font-semibold">{nameParts[0] || '—'}</td><td className="px-3 py-3">{nameParts.slice(1).join(' ') || '—'}</td><td className="px-3 py-3 font-mono">{row.nationalId || '—'}</td><td className="px-3 py-3 font-mono">{row.phone || '—'}</td><td className="px-3 py-3">{row.serviceName}</td><td className="px-3 py-3">{row.operatorName}</td><td className="px-3 py-3 whitespace-nowrap font-bold text-emerald-700">{formatToman(row.payableAmount)} تومان</td>
+                      </tr>;
+                    })}
+                    {operatorReport.rows.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-400">بیماری با این مشخصات پیدا نشد.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           {/* Edit Operator Modal (ویرایش کامل اپراتور) */}
           {editingOperator && (
